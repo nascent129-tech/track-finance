@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>JM Finance — กระเป๋าเงินส่วนตัว</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<style>
+  /* ===== CSS VARIABLES ===== */
+  :root {
+    --bg:        #0a0c10;
+    --surface:   #111318;
+    --surface2:  #181c24;
+    --border:    #1e2330;
+    --border2:   #2a3040;
+    --accent:    #4ade80;
+    --accent2:   #22c55e;
+    --danger:    #f87171;
+    --warn:      #fbbf24;
+    --muted:     #4b5563;
+    --text:      #e2e8f0;
+    --text2:     #94a3b8;
+    --text3:     #475569;
+    --mono:      'JetBrains Mono', monospace;
+    --sans:      'IBM Plex Sans Thai', sans-serif;
+    --radius:    12px;
+    --radius-sm: 8px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ===== GRID NOISE BACKGROUND ===== */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(74,222,128,.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(74,222,128,.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ===== GLOW ===== */
+  .glow-orb {
+    position: fixed; width: 600px; height: 600px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(74,222,128,.06) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+    top: -200px; left: 50%; transform: translateX(-50%);
+  }
+
+  /* ===== LAYOUT ===== */
+  #app { position: relative; z-index: 1; }
+
+  /* ===== PIN SCREEN ===== */
+  #pin-screen {
+    min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 24px;
+    animation: fadeIn .4s ease;
+  }
+
+  .pin-logo {
+    font-size: 13px; letter-spacing: .2em; text-transform: uppercase;
+    color: var(--accent); font-family: var(--mono); margin-bottom: 8px;
+  }
+
+  .pin-title {
+    font-size: 28px; font-weight: 700; color: var(--text);
+    margin-bottom: 4px; text-align: center;
+  }
+
+  .pin-subtitle {
+    font-size: 14px; color: var(--text2); margin-bottom: 40px; text-align: center;
+  }
+
+  .pin-card {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 20px;
+    padding: 36px 32px;
+    width: 100%; max-width: 380px;
+    box-shadow: 0 32px 64px rgba(0,0,0,.5), 0 0 0 1px rgba(74,222,128,.05);
+  }
+
+  .pin-label {
+    font-size: 13px; color: var(--text2); margin-bottom: 16px;
+    text-align: center; letter-spacing: .05em;
+  }
+
+  .pin-dots {
+    display: flex; gap: 12px; justify-content: center; margin-bottom: 32px;
+  }
+
+  .pin-dot {
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid var(--border2);
+    background: transparent;
+    transition: all .15s ease;
+  }
+
+  .pin-dot.filled {
+    background: var(--accent);
+    border-color: var(--accent);
+    box-shadow: 0 0 12px rgba(74,222,128,.4);
+  }
+
+  .pin-dot.error {
+    background: var(--danger);
+    border-color: var(--danger);
+    animation: shake .3s ease;
+  }
+
+  .keypad {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .key {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 0;
+    font-size: 20px; font-weight: 600;
+    color: var(--text); cursor: pointer;
+    transition: all .1s ease;
+    font-family: var(--mono);
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .key:hover  { background: var(--border2); border-color: var(--border2); }
+  .key:active { transform: scale(.94); background: var(--accent); color: #000; border-color: var(--accent); }
+
+  .key.del { font-size: 18px; color: var(--text2); }
+  .key.empty { visibility: hidden; pointer-events: none; }
+
+  .pin-error {
+    text-align: center; font-size: 13px; color: var(--danger);
+    margin-top: 16px; min-height: 20px;
+    animation: fadeIn .2s ease;
+  }
+
+  /* ===== MAIN APP ===== */
+  #main-app { display: none; animation: fadeIn .4s ease; }
+
+  /* ===== TOPBAR ===== */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 100;
+    backdrop-filter: blur(12px);
+  }
+
+  .topbar-brand { display: flex; flex-direction: column; gap: 2px; }
+  .topbar-logo { font-family: var(--mono); font-size: 11px; color: var(--accent); letter-spacing: .2em; text-transform: uppercase; }
+  .topbar-name { font-size: 16px; font-weight: 700; color: var(--text); }
+
+  .topbar-right { display: flex; align-items: center; gap: 10px; }
+
+  .role-badge {
+    font-size: 11px; font-family: var(--mono); letter-spacing: .08em;
+    padding: 4px 10px; border-radius: 20px;
+    background: rgba(74,222,128,.1); color: var(--accent);
+    border: 1px solid rgba(74,222,128,.2);
+  }
+
+  .role-badge.viewer {
+    background: rgba(251,191,36,.1); color: var(--warn);
+    border-color: rgba(251,191,36,.2);
+  }
+
+  .btn-icon {
+    width: 36px; height: 36px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border2);
+    background: var(--surface2);
+    color: var(--text2); cursor: pointer; font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all .15s ease;
+  }
+
+  .btn-icon:hover { border-color: var(--danger); color: var(--danger); }
+
+  /* ===== CONTENT ===== */
+  .content { padding: 20px; max-width: 700px; margin: 0 auto; }
+
+  /* ===== SUMMARY CARD ===== */
+  .summary-card {
+    background: linear-gradient(135deg, #111b14 0%, #0e1a1e 100%);
+    border: 1px solid rgba(74,222,128,.15);
+    border-radius: 16px; padding: 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 0 40px rgba(74,222,128,.04);
+  }
+
+  .summary-label { font-size: 12px; color: var(--text3); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 8px; }
+  .summary-total { font-size: 36px; font-weight: 700; font-family: var(--mono); color: var(--accent); }
+  .summary-sub { font-size: 13px; color: var(--text2); margin-top: 4px; }
+
+  .summary-stats {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 12px; margin-top: 20px;
+  }
+
+  .stat-box {
+    background: rgba(0,0,0,.3); border-radius: var(--radius-sm);
+    padding: 12px 14px; border: 1px solid var(--border);
+  }
+
+  .stat-label { font-size: 11px; color: var(--text3); letter-spacing: .08em; margin-bottom: 4px; }
+  .stat-val { font-size: 18px; font-weight: 600; font-family: var(--mono); }
+  .stat-val.income { color: var(--accent); }
+  .stat-val.expense { color: var(--danger); }
+
+  /* ===== SECTION HEADER ===== */
+  .section-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .section-title { font-size: 14px; font-weight: 600; color: var(--text2); letter-spacing: .05em; text-transform: uppercase; }
+
+  /* ===== BUTTONS ===== */
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 18px; border-radius: var(--radius-sm);
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    border: none; transition: all .15s ease;
+    font-family: var(--sans);
+  }
+
+  .btn-primary {
+    background: var(--accent); color: #000;
+  }
+  .btn-primary:hover { background: var(--accent2); transform: translateY(-1px); }
+
+  .btn-ghost {
+    background: var(--surface2); color: var(--text2);
+    border: 1px solid var(--border2);
+  }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+  .btn-danger {
+    background: rgba(248,113,113,.1); color: var(--danger);
+    border: 1px solid rgba(248,113,113,.2);
+  }
+  .btn-danger:hover { background: rgba(248,113,113,.2); }
+
+  .btn:disabled { opacity: .4; cursor: not-allowed; pointer-events: none; }
+
+  /* ===== POOL CARDS ===== */
+  .pools-grid { display: flex; flex-direction: column; gap: 12px; margin-bottom: 32px; }
+
+  .pool-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    transition: border-color .2s ease;
+    cursor: pointer;
+  }
+
+  .pool-card:hover { border-color: var(--border2); }
+  .pool-card.active { border-color: rgba(74,222,128,.3); }
+
+  .pool-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 18px;
+  }
+
+  .pool-info { display: flex; flex-direction: column; gap: 4px; }
+  .pool-name { font-size: 15px; font-weight: 600; color: var(--text); }
+  .pool-meta { font-size: 12px; color: var(--text3); }
+
+  .pool-balance-wrap { text-align: right; }
+  .pool-balance {
+    font-size: 22px; font-weight: 700;
+    font-family: var(--mono); color: var(--accent);
+  }
+  .pool-balance.negative { color: var(--danger); }
+  .pool-balance-label { font-size: 11px; color: var(--text3); }
+
+  .pool-actions {
+    display: flex; gap: 6px; padding: 0 18px 14px;
+  }
+
+  /* ===== TRANSACTIONS ===== */
+  .tx-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+
+  .tx-panel-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  .tx-panel-title { font-size: 14px; font-weight: 600; color: var(--text); }
+  .tx-panel-sub { font-size: 12px; color: var(--text3); margin-top: 2px; }
+
+  .tx-list { list-style: none; }
+
+  .tx-item {
+    display: flex; align-items: center; gap: 14px;
+    padding: 13px 18px;
+    border-bottom: 1px solid var(--border);
+    transition: background .15s ease;
+  }
+
+  .tx-item:last-child { border-bottom: none; }
+  .tx-item:hover { background: var(--surface2); }
+
+  .tx-icon {
+    width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 16px;
+  }
+
+  .tx-icon.income { background: rgba(74,222,128,.1); }
+  .tx-icon.expense { background: rgba(248,113,113,.1); }
+
+  .tx-info { flex: 1; min-width: 0; }
+  .tx-desc { font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tx-date { font-size: 11px; color: var(--text3); margin-top: 2px; font-family: var(--mono); }
+
+  .tx-amount { font-family: var(--mono); font-size: 15px; font-weight: 600; flex-shrink: 0; }
+  .tx-amount.income { color: var(--accent); }
+  .tx-amount.expense { color: var(--danger); }
+
+  .tx-del-btn {
+    width: 28px; height: 28px; border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent; color: var(--text3);
+    cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center;
+    transition: all .15s;
+    flex-shrink: 0;
+  }
+
+  .tx-del-btn:hover { background: rgba(248,113,113,.1); border-color: var(--danger); color: var(--danger); }
+
+  .tx-empty {
+    padding: 32px; text-align: center;
+    color: var(--text3); font-size: 14px;
+  }
+
+  /* ===== MODAL ===== */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.7);
+    backdrop-filter: blur(4px);
+    display: flex; align-items: flex-end;
+    z-index: 1000; animation: fadeIn .2s ease;
+  }
+
+  @media (min-width: 480px) {
+    .modal-overlay { align-items: center; justify-content: center; }
+  }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 20px 20px 0 0;
+    padding: 28px 24px;
+    width: 100%; max-width: 440px;
+    animation: slideUp .25s ease;
+  }
+
+  @media (min-width: 480px) {
+    .modal { border-radius: 20px; }
+  }
+
+  .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 20px; }
+
+  .form-group { margin-bottom: 16px; }
+  .form-label { font-size: 12px; color: var(--text2); letter-spacing: .06em; margin-bottom: 8px; display: block; }
+
+  .form-input {
+    width: 100%; background: var(--surface2);
+    border: 1px solid var(--border2); border-radius: var(--radius-sm);
+    padding: 12px 14px; color: var(--text); font-size: 15px;
+    font-family: var(--sans); outline: none;
+    transition: border-color .15s ease;
+  }
+
+  .form-input:focus { border-color: var(--accent); }
+  .form-input::placeholder { color: var(--text3); }
+
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .type-toggle {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px;
+  }
+
+  .type-btn {
+    padding: 10px; border-radius: var(--radius-sm); border: 1px solid var(--border2);
+    background: var(--surface2); color: var(--text2); cursor: pointer;
+    font-size: 14px; font-weight: 600; transition: all .15s ease;
+    font-family: var(--sans);
+  }
+
+  .type-btn.active.income { background: rgba(74,222,128,.15); border-color: var(--accent); color: var(--accent); }
+  .type-btn.active.expense { background: rgba(248,113,113,.15); border-color: var(--danger); color: var(--danger); }
+
+  .modal-actions { display: flex; gap: 10px; margin-top: 24px; }
+  .modal-actions .btn { flex: 1; justify-content: center; }
+
+  /* ===== TOAST ===== */
+  .toast-wrap {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    z-index: 9999; pointer-events: none;
+  }
+
+  .toast {
+    background: var(--surface2); border: 1px solid var(--border2);
+    border-radius: 30px; padding: 10px 20px;
+    font-size: 14px; color: var(--text); white-space: nowrap;
+    box-shadow: 0 8px 32px rgba(0,0,0,.4);
+    animation: toastIn .3s ease forwards;
+  }
+
+  .toast.success { border-color: rgba(74,222,128,.3); color: var(--accent); }
+  .toast.error   { border-color: rgba(248,113,113,.3); color: var(--danger); }
+
+  /* ===== LOADER ===== */
+  .loader {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 16px;
+  }
+
+  .spinner {
+    width: 36px; height: 36px; border: 2px solid var(--border2);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+
+  .loader-text { font-size: 13px; color: var(--text3); font-family: var(--mono); }
+
+  /* ===== SETUP SCREEN ===== */
+  #setup-screen {
+    min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 24px;
+  }
+
+  .setup-card {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: 20px; padding: 36px 32px;
+    width: 100%; max-width: 440px;
+    box-shadow: 0 32px 64px rgba(0,0,0,.5);
+  }
+
+  .setup-step { font-family: var(--mono); font-size: 11px; color: var(--accent); letter-spacing: .2em; margin-bottom: 8px; }
+  .setup-title { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+  .setup-desc { font-size: 13px; color: var(--text2); margin-bottom: 28px; line-height: 1.6; }
+
+  .setup-field { margin-bottom: 20px; }
+  .setup-field label { display: block; font-size: 12px; color: var(--text2); letter-spacing: .06em; margin-bottom: 8px; }
+  .setup-field input {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border2);
+    border-radius: var(--radius-sm); padding: 12px 14px; color: var(--text);
+    font-size: 20px; font-family: var(--mono); letter-spacing: .2em;
+    outline: none; transition: border-color .15s;
+    text-align: center;
+  }
+  .setup-field input:focus { border-color: var(--accent); }
+
+  /* ===== ANIMATIONS ===== */
+  @keyframes fadeIn  { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes slideUp { from { transform: translateY(24px); opacity: 0 } to { transform: translateY(0); opacity: 1 } }
+  @keyframes shake   { 0%,100% { transform: translateX(0) } 25% { transform: translateX(-6px) } 75% { transform: translateX(6px) } }
+  @keyframes spin    { to { transform: rotate(360deg) } }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: translateY(0) } }
+
+  /* ===== UTILITIES ===== */
+  .hidden { display: none !important; }
+  .mt-4 { margin-top: 16px; }
+
+  .empty-state {
+    text-align: center; padding: 40px 20px;
+    color: var(--text3); font-size: 14px;
+    border: 1px dashed var(--border2); border-radius: var(--radius);
+    margin-bottom: 20px;
+  }
+  .empty-state .icon { font-size: 32px; margin-bottom: 8px; }
+  .empty-state p { line-height: 1.6; }
+
+  .confirm-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.8);
+    backdrop-filter: blur(4px); display: flex;
+    align-items: center; justify-content: center;
+    z-index: 2000; padding: 24px;
+    animation: fadeIn .2s ease;
+  }
+
+  .confirm-box {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: 16px; padding: 28px 24px;
+    max-width: 340px; width: 100%; text-align: center;
+  }
+
+  .confirm-box h3 { font-size: 17px; margin-bottom: 8px; }
+  .confirm-box p  { font-size: 14px; color: var(--text2); line-height: 1.6; margin-bottom: 24px; }
+  .confirm-actions { display: flex; gap: 10px; }
+  .confirm-actions .btn { flex: 1; justify-content: center; }
+
+  /* ===== SCROLLBAR ===== */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="glow-orb"></div>
+<div id="app">
+
+  <!-- LOADER -->
+  <div id="loader" class="loader">
+    <div class="spinner"></div>
+    <div class="loader-text">กำลังโหลด...</div>
+  </div>
+
+  <!-- SETUP SCREEN (first run) -->
+  <div id="setup-screen" class="hidden">
+    <div class="setup-card">
+      <div class="setup-step">STEP 01 / 01</div>
+      <div class="setup-title">ตั้งค่าครั้งแรก<br><span style="font-size:16px;color:var(--text2);font-weight:400;">First Time Setup</span></div>
+      <div class="setup-desc">ตั้งรหัส PIN 6 หลักสำหรับสองบทบาท<br>Set 6-digit PINs for both roles.</div>
+
+      <div class="setup-field">
+        <label>🔑 MASTER PIN (เต็มสิทธิ์ / Full Access)</label>
+        <input type="password" id="setup-master" maxlength="6" inputmode="numeric" placeholder="••••••" />
+      </div>
+      <div class="setup-field">
+        <label>👁️ VIEWER PIN (ดูอย่างเดียว / Read Only)</label>
+        <input type="password" id="setup-viewer" maxlength="6" inputmode="numeric" placeholder="••••••" />
+      </div>
+
+      <div id="setup-error" style="color:var(--danger);font-size:13px;min-height:20px;margin-bottom:12px;"></div>
+
+      <button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="submitSetup()">
+        บันทึกและเริ่มใช้งาน — Save & Continue
+      </button>
+    </div>
+  </div>
+
+  <!-- PIN SCREEN -->
+  <div id="pin-screen" class="hidden">
+    <div class="pin-logo">JM Finance</div>
+    <div class="pin-title">กระเป๋าเงินส่วนตัว</div>
+    <div class="pin-subtitle">Personal Finance Tracker</div>
+
+    <div class="pin-card">
+      <div class="pin-label">กรอก PIN 6 หลัก / Enter 6-digit PIN</div>
+      <div class="pin-dots">
+        <div class="pin-dot" id="d0"></div>
+        <div class="pin-dot" id="d1"></div>
+        <div class="pin-dot" id="d2"></div>
+        <div class="pin-dot" id="d3"></div>
+        <div class="pin-dot" id="d4"></div>
+        <div class="pin-dot" id="d5"></div>
+      </div>
+
+      <div class="keypad">
+        <button class="key" onclick="pressKey('1')">1</button>
+        <button class="key" onclick="pressKey('2')">2</button>
+        <button class="key" onclick="pressKey('3')">3</button>
+        <button class="key" onclick="pressKey('4')">4</button>
+        <button class="key" onclick="pressKey('5')">5</button>
+        <button class="key" onclick="pressKey('6')">6</button>
+        <button class="key" onclick="pressKey('7')">7</button>
+        <button class="key" onclick="pressKey('8')">8</button>
+        <button class="key" onclick="pressKey('9')">9</button>
+        <button class="key empty"></button>
+        <button class="key" onclick="pressKey('0')">0</button>
+        <button class="key del" onclick="deleteKey()">⌫</button>
+      </div>
+
+      <div id="pin-error" class="pin-error"></div>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="main-app">
+
+    <!-- TOPBAR -->
+    <div class="topbar">
+      <div class="topbar-brand">
+        <div class="topbar-logo">JM Finance</div>
+        <div class="topbar-name">กระเป๋าเงิน</div>
+      </div>
+      <div class="topbar-right">
+        <span id="role-badge" class="role-badge">OWNER</span>
+        <button class="btn-icon" onclick="logout()" title="ออกจากระบบ / Logout">⏏</button>
+      </div>
+    </div>
+
+    <!-- CONTENT -->
+    <div class="content">
+
+      <!-- SUMMARY -->
+      <div class="summary-card">
+        <div class="summary-label">ยอดรวมทั้งหมด / Total Balance</div>
+        <div class="summary-total" id="total-balance">฿0</div>
+        <div class="summary-sub" id="pool-count-label">0 กระเป๋า / pools</div>
+        <div class="summary-stats">
+          <div class="stat-box">
+            <div class="stat-label">รายรับ / Income</div>
+            <div class="stat-val income" id="total-income">฿0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">รายจ่าย / Expense</div>
+            <div class="stat-val expense" id="total-expense">฿0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- POOLS -->
+      <div class="section-header">
+        <div class="section-title">กระเป๋าเงิน / Money Pools</div>
+        <button id="btn-add-pool" class="btn btn-primary" onclick="openPoolModal()">+ เพิ่ม</button>
+      </div>
+
+      <div id="pools-grid" class="pools-grid"></div>
+
+      <!-- TRANSACTIONS PANEL -->
+      <div id="tx-panel" class="tx-panel hidden">
+        <div class="tx-panel-header">
+          <div>
+            <div class="tx-panel-title" id="tx-panel-title">รายการ</div>
+            <div class="tx-panel-sub" id="tx-panel-sub"></div>
+          </div>
+          <button id="btn-add-tx" class="btn btn-primary" onclick="openTxModal()">+ เพิ่มรายการ</button>
+        </div>
+        <ul class="tx-list" id="tx-list"></ul>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<!-- TOAST CONTAINER -->
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<!-- ===== FIREBASE SDK ===== -->
+<script type="module">
+// ============================================================
+// FIREBASE CONFIGURATION
+// Replace the values below with your Firebase project config.
+// Get these from: Firebase Console → Project Settings → Your apps
+// ============================================================
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, doc, getDoc, setDoc, collection, addDoc, getDocs, deleteDoc, query, where, orderBy }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey:            "AIzaSyAKFqBEK0IqlAVuRzq9sM9oR7oN859gQnE",
+  authDomain:        "jm-finance.firebaseapp.com",
+  projectId:         "jm-finance",
+  storageBucket:     "jm-finance.firebasestorage.app",
+  messagingSenderId: "716231405211",
+  appId:             "1:716231405211:web:ed9d9c3d2e0c8551e4a03e"
+};
+
+const fbApp = initializeApp(firebaseConfig);
+const db    = getFirestore(fbApp);
+
+// ============================================================
+// SHA-256 HASHING (no plain-text PINs ever stored)
+// ============================================================
+async function sha256(str) {
+  const buf  = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+// ============================================================
+// STATE
+// ============================================================
+let currentRole   = null; // 'owner' | 'viewer'
+let currentPinBuf = '';
+let pools         = [];
+let transactions  = {};
+let activePoolId  = null;
+
+// ============================================================
+// INIT
+// ============================================================
+async function init() {
+  show('loader');
+  try {
+    const cfgDoc = await getDoc(doc(db, 'config', 'pins'));
+    if (!cfgDoc.exists()) {
+      show('setup-screen');
+    } else {
+      show('pin-screen');
+    }
+  } catch(e) {
+    // If Firebase not configured yet, show setup
+    show('setup-screen');
+    document.getElementById('setup-error').textContent =
+      '⚠ Firebase not configured. Please edit firebaseConfig in index.html first, then set up your PINs.';
+  }
+}
+
+function show(id) {
+  document.getElementById('loader').classList.add('hidden');
+  document.getElementById('setup-screen').classList.add('hidden');
+  document.getElementById('pin-screen').classList.add('hidden');
+  document.getElementById('main-app').style.display = 'none';
+  if (id === 'main-app') {
+    document.getElementById('main-app').style.display = 'block';
+  } else {
+    document.getElementById(id).classList.remove('hidden');
+  }
+}
+
+// ============================================================
+// SETUP (first run)
+// ============================================================
+window.submitSetup = async function() {
+  const m = document.getElementById('setup-master').value.trim();
+  const v = document.getElementById('setup-viewer').value.trim();
+  const err = document.getElementById('setup-error');
+
+  if (!/^\d{6}$/.test(m) || !/^\d{6}$/.test(v)) {
+    err.textContent = '❌ PIN ต้องเป็นตัวเลข 6 หลัก / Must be exactly 6 digits'; return;
+  }
+  if (m === v) {
+    err.textContent = '❌ Master PIN และ Viewer PIN ต้องไม่เหมือนกัน / PINs must be different'; return;
+  }
+
+  err.textContent = 'กำลังบันทึก...';
+
+  const [mHash, vHash] = await Promise.all([sha256(m), sha256(v)]);
+  await setDoc(doc(db, 'config', 'pins'), { masterHash: mHash, viewerHash: vHash });
+
+  toast('✅ ตั้งค่าสำเร็จ! Setup complete!', 'success');
+  currentPinBuf = '';
+  show('pin-screen');
+};
+
+// ============================================================
+// PIN KEYPAD
+// ============================================================
+window.pressKey = function(k) {
+  if (currentPinBuf.length >= 6) return;
+  currentPinBuf += k;
+  updateDots();
+  if (currentPinBuf.length === 6) setTimeout(verifyPin, 150);
+};
+
+window.deleteKey = function() {
+  currentPinBuf = currentPinBuf.slice(0,-1);
+  updateDots();
+  document.getElementById('pin-error').textContent = '';
+};
+
+function updateDots() {
+  for (let i=0;i<6;i++) {
+    const d = document.getElementById('d'+i);
+    d.classList.toggle('filled', i < currentPinBuf.length);
+    d.classList.remove('error');
+  }
+}
+
+async function verifyPin() {
+  const cfgDoc = await getDoc(doc(db, 'config', 'pins'));
+  if (!cfgDoc.exists()) { show('setup-screen'); return; }
+
+  const { masterHash, viewerHash } = cfgDoc.data();
+  const h = await sha256(currentPinBuf);
+
+  if      (h === masterHash) { currentRole = 'owner';  loginSuccess(); }
+  else if (h === viewerHash) { currentRole = 'viewer'; loginSuccess(); }
+  else {
+    pinError();
+  }
+}
+
+function pinError() {
+  for (let i=0;i<6;i++) document.getElementById('d'+i).classList.add('error');
+  document.getElementById('pin-error').textContent = '❌ PIN ไม่ถูกต้อง / Incorrect PIN';
+  setTimeout(() => {
+    currentPinBuf = '';
+    updateDots();
+    document.getElementById('pin-error').textContent = '';
+  }, 1000);
+}
+
+async function loginSuccess() {
+  show('main-app');
+  // Set role badge
+  const badge = document.getElementById('role-badge');
+  if (currentRole === 'viewer') {
+    badge.textContent = 'VIEWER';
+    badge.classList.add('viewer');
+    document.getElementById('btn-add-pool').classList.add('hidden');
+    document.getElementById('btn-add-tx').classList.add('hidden');
+  } else {
+    badge.textContent = 'MASTER';
+    badge.classList.remove('viewer');
+    document.getElementById('btn-add-pool').classList.remove('hidden');
+  }
+  await loadPools();
+}
+
+window.logout = function() {
+  currentRole = null; currentPinBuf = '';
+  activePoolId = null; pools = []; transactions = {};
+  show('pin-screen');
+  updateDots();
+};
+
+// ============================================================
+// POOLS
+// ============================================================
+async function loadPools() {
+  const snap = await getDocs(collection(db, 'pools'));
+  pools = [];
+  snap.forEach(d => pools.push({ id: d.id, ...d.data() }));
+  pools.sort((a,b) => (a.createdAt||0) - (b.createdAt||0));
+
+  // Load all transactions
+  transactions = {};
+  const txSnap = await getDocs(collection(db, 'transactions'));
+  txSnap.forEach(d => {
+    const tx = { id: d.id, ...d.data() };
+    if (!transactions[tx.poolId]) transactions[tx.poolId] = [];
+    transactions[tx.poolId].push(tx);
+  });
+
+  renderPools();
+  updateSummary();
+}
+
+function getPoolBalance(poolId) {
+  const pool = pools.find(p => p.id === poolId);
+  if (!pool) return 0;
+  let bal = pool.initialBalance || 0;
+  (transactions[poolId] || []).forEach(tx => {
+    bal += tx.type === 'income' ? tx.amount : -tx.amount;
+  });
+  return bal;
+}
+
+function renderPools() {
+  const grid = document.getElementById('pools-grid');
+  if (!pools.length) {
+    grid.innerHTML = `<div class="empty-state"><div class="icon">💼</div>
+      <p>ยังไม่มีกระเป๋าเงิน<br><span style="color:var(--text3)">No pools yet. Add one to get started.</span></p></div>`;
+    document.getElementById('tx-panel').classList.add('hidden');
+    return;
+  }
+
+  grid.innerHTML = pools.map(pool => {
+    const bal = getPoolBalance(pool.id);
+    const isActive = pool.id === activePoolId;
+    const txCount  = (transactions[pool.id] || []).length;
+    const isOwner  = currentRole === 'owner';
+    return `
+    <div class="pool-card ${isActive?'active':''}" onclick="selectPool('${pool.id}')">
+      <div class="pool-header">
+        <div class="pool-info">
+          <div class="pool-name">${esc(pool.name)}</div>
+          <div class="pool-meta">${txCount} รายการ / transactions</div>
+        </div>
+        <div class="pool-balance-wrap">
+          <div class="pool-balance ${bal<0?'negative':''}">฿${fmt(bal)}</div>
+          <div class="pool-balance-label">คงเหลือ / Balance</div>
+        </div>
+      </div>
+      ${isOwner ? `
+      <div class="pool-actions">
+        <button class="btn btn-ghost" style="font-size:12px;padding:6px 12px;" onclick="event.stopPropagation();openEditPool('${pool.id}')">✏️ แก้ไข</button>
+        <button class="btn btn-danger"  style="font-size:12px;padding:6px 12px;" onclick="event.stopPropagation();confirmDeletePool('${pool.id}')">🗑 ลบ</button>
+      </div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+window.selectPool = function(id) {
+  activePoolId = id;
+  renderPools();
+  renderTransactions();
+  document.getElementById('tx-panel').classList.remove('hidden');
+  const isOwner = currentRole === 'owner';
+  document.getElementById('btn-add-tx').classList.toggle('hidden', !isOwner);
+  document.getElementById('tx-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+};
+
+function renderTransactions() {
+  if (!activePoolId) return;
+  const pool = pools.find(p => p.id === activePoolId);
+  const txs  = (transactions[activePoolId] || []).slice().sort((a,b) => b.date - a.date);
+
+  document.getElementById('tx-panel-title').textContent = pool.name;
+  document.getElementById('tx-panel-sub').textContent   = `฿${fmt(getPoolBalance(activePoolId))} คงเหลือ`;
+
+  const list = document.getElementById('tx-list');
+  if (!txs.length) {
+    list.innerHTML = `<div class="tx-empty">📭 ยังไม่มีรายการ / No transactions yet</div>`;
+    return;
+  }
+
+  const isOwner = currentRole === 'owner';
+  list.innerHTML = txs.map(tx => {
+    const d = new Date(tx.date);
+    const dateStr = d.toLocaleDateString('th-TH', { year:'numeric', month:'short', day:'numeric' });
+    return `
+    <li class="tx-item">
+      <div class="tx-icon ${tx.type}">${tx.type === 'income' ? '↑' : '↓'}</div>
+      <div class="tx-info">
+        <div class="tx-desc">${esc(tx.description)}</div>
+        <div class="tx-date">${dateStr}</div>
+      </div>
+      <div class="tx-amount ${tx.type}">${tx.type === 'income' ? '+' : '-'}฿${fmt(tx.amount)}</div>
+      ${isOwner ? `<button class="tx-del-btn" onclick="confirmDeleteTx('${tx.id}')">✕</button>` : ''}
+    </li>`;
+  }).join('');
+}
+
+function updateSummary() {
+  let totalIncome = 0, totalExpense = 0, totalBal = 0;
+  pools.forEach(p => {
+    totalBal += getPoolBalance(p.id);
+    (transactions[p.id] || []).forEach(tx => {
+      if (tx.type === 'income')  totalIncome  += tx.amount;
+      else                       totalExpense += tx.amount;
+    });
+  });
+  document.getElementById('total-balance').textContent = `฿${fmt(totalBal)}`;
+  document.getElementById('total-income').textContent  = `฿${fmt(totalIncome)}`;
+  document.getElementById('total-expense').textContent = `฿${fmt(totalExpense)}`;
+  document.getElementById('pool-count-label').textContent = `${pools.length} กระเป๋า / pools`;
+}
+
+// ============================================================
+// POOL MODAL
+// ============================================================
+let editingPoolId = null;
+
+window.openPoolModal = function(poolId) {
+  editingPoolId = poolId || null;
+  const pool    = poolId ? pools.find(p => p.id === poolId) : null;
+  showModal(`
+    <div class="modal-title">${pool ? '✏️ แก้ไขกระเป๋า / Edit Pool' : '➕ เพิ่มกระเป๋า / Add Pool'}</div>
+    <div class="form-group">
+      <label class="form-label">ชื่อกระเป๋า / Pool Name</label>
+      <input class="form-input" id="m-pool-name" placeholder="เช่น เงินสด, บัญชีออมทรัพย์" value="${esc(pool?.name||'')}" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">ยอดเริ่มต้น / Initial Balance (฿)</label>
+      <input class="form-input" id="m-pool-balance" type="number" placeholder="0" value="${pool?.initialBalance||0}" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="savePool()">บันทึก</button>
+    </div>
+  `);
+};
+
+window.openEditPool = function(id) { openPoolModal(id); };
+
+window.savePool = async function() {
+  const name = document.getElementById('m-pool-name').value.trim();
+  const bal  = parseFloat(document.getElementById('m-pool-balance').value) || 0;
+  if (!name) { toast('กรุณาใส่ชื่อกระเป๋า / Enter pool name', 'error'); return; }
+
+  if (editingPoolId) {
+    await setDoc(doc(db, 'pools', editingPoolId), { name, initialBalance: bal }, { merge: true });
+    const p = pools.find(x => x.id === editingPoolId);
+    if (p) { p.name = name; p.initialBalance = bal; }
+    toast('✅ แก้ไขสำเร็จ', 'success');
+  } else {
+    const ref = await addDoc(collection(db, 'pools'), { name, initialBalance: bal, createdAt: Date.now() });
+    pools.push({ id: ref.id, name, initialBalance: bal, createdAt: Date.now() });
+  }
+  closeModal();
+  renderPools();
+  updateSummary();
+  if (editingPoolId === activePoolId) renderTransactions();
+};
+
+window.confirmDeletePool = function(id) {
+  const pool = pools.find(p => p.id === id);
+  const txCount = (transactions[id] || []).length;
+  showConfirm(
+    `ลบกระเป๋า "${pool.name}"?`,
+    `รายการทั้งหมด ${txCount} รายการจะถูกลบด้วย\nThis will delete all ${txCount} transactions.`,
+    async () => {
+      // Delete pool + all transactions
+      await deleteDoc(doc(db, 'pools', id));
+      for (const tx of (transactions[id] || [])) {
+        await deleteDoc(doc(db, 'transactions', tx.id));
+      }
+      pools = pools.filter(p => p.id !== id);
+      delete transactions[id];
+      if (activePoolId === id) {
+        activePoolId = null;
+        document.getElementById('tx-panel').classList.add('hidden');
+      }
+      renderPools();
+      updateSummary();
+      toast('🗑 ลบสำเร็จ / Pool deleted', 'success');
+    }
+  );
+};
+
+// ============================================================
+// TRANSACTION MODAL
+// ============================================================
+let txType = 'expense';
+
+window.openTxModal = function() {
+  txType = 'expense';
+  showModal(`
+    <div class="modal-title">➕ เพิ่มรายการ / Add Transaction</div>
+    <div class="type-toggle">
+      <button class="type-btn expense active" id="type-expense" onclick="setTxType('expense')">📤 รายจ่าย / Expense</button>
+      <button class="type-btn income" id="type-income" onclick="setTxType('income')">📥 รายรับ / Income</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">คำอธิบาย / Description</label>
+      <input class="form-input" id="m-tx-desc" placeholder="เช่น ค่าอาหาร, เงินเดือน" />
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">จำนวนเงิน ฿ / Amount</label>
+        <input class="form-input" id="m-tx-amount" type="number" placeholder="0.00" min="0" step="0.01" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">วันที่ / Date</label>
+        <input class="form-input" id="m-tx-date" type="date" value="${todayStr()}" />
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="saveTx()">บันทึก</button>
+    </div>
+  `);
+};
+
+window.setTxType = function(type) {
+  txType = type;
+  document.getElementById('type-expense').classList.toggle('active', type === 'expense');
+  document.getElementById('type-income').classList.toggle('active', type === 'income');
+  document.getElementById('type-expense').classList.toggle('expense', true);
+  document.getElementById('type-income').classList.toggle('income', true);
+};
+
+window.saveTx = async function() {
+  const desc   = document.getElementById('m-tx-desc').value.trim();
+  const amount = parseFloat(document.getElementById('m-tx-amount').value);
+  const date   = document.getElementById('m-tx-date').value;
+
+  if (!desc)           { toast('กรุณาใส่คำอธิบาย / Enter description', 'error'); return; }
+  if (!amount || amount <= 0) { toast('กรุณาใส่จำนวนเงิน / Enter amount', 'error'); return; }
+  if (!date)           { toast('กรุณาเลือกวันที่ / Select date', 'error'); return; }
+
+  const ref = await addDoc(collection(db, 'transactions'), {
+    poolId: activePoolId, type: txType,
+    description: desc, amount,
+    date: new Date(date).getTime(),
+    createdAt: Date.now()
+  });
+
+  if (!transactions[activePoolId]) transactions[activePoolId] = [];
+  transactions[activePoolId].push({ id: ref.id, poolId: activePoolId, type: txType, description: desc, amount, date: new Date(date).getTime() });
+
+  closeModal();
+  renderTransactions();
+  renderPools();
+  updateSummary();
+  toast(`✅ บันทึกสำเร็จ / Saved ฿${fmt(amount)}`, 'success');
+};
+
+window.confirmDeleteTx = function(txId) {
+  showConfirm('ลบรายการนี้? / Delete transaction?', 'การกระทำนี้ไม่สามารถเรียกคืนได้\nThis action cannot be undone.', async () => {
+    await deleteDoc(doc(db, 'transactions', txId));
+    transactions[activePoolId] = transactions[activePoolId].filter(t => t.id !== txId);
+    renderTransactions();
+    renderPools();
+    updateSummary();
+    toast('🗑 ลบสำเร็จ', 'success');
+  });
+};
+
+// ============================================================
+// MODAL HELPERS
+// ============================================================
+function showModal(html) {
+  closeModal();
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.id = 'active-modal';
+  overlay.innerHTML = `<div class="modal">${html}</div>`;
+  overlay.addEventListener('click', e => { if (e.target === overlay) closeModal(); });
+  document.body.appendChild(overlay);
+  const inp = overlay.querySelector('input');
+  if (inp) setTimeout(() => inp.focus(), 100);
+}
+
+window.closeModal = function() {
+  const m = document.getElementById('active-modal');
+  if (m) m.remove();
+};
+
+function showConfirm(title, msg, onConfirm) {
+  const overlay = document.createElement('div');
+  overlay.className = 'confirm-overlay';
+  overlay.id = 'active-confirm';
+  overlay.innerHTML = `
+    <div class="confirm-box">
+      <h3>${title}</h3>
+      <p>${msg}</p>
+      <div class="confirm-actions">
+        <button class="btn btn-ghost" onclick="document.getElementById('active-confirm').remove()">ยกเลิก</button>
+        <button class="btn btn-danger" id="confirm-yes">ยืนยัน / Confirm</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  document.getElementById('confirm-yes').onclick = () => { overlay.remove(); onConfirm(); };
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+function toast(msg, type='') {
+  const w = document.getElementById('toast-wrap');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  w.appendChild(t);
+  setTimeout(() => t.remove(), 2500);
+}
+
+// ============================================================
+// UTILS
+// ============================================================
+function fmt(n) {
+  return Math.abs(n).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function todayStr() {
+  return new Date().toISOString().slice(0,10);
+}
+
+// Expose for HTML onclick
+window.openPoolModal = openPoolModal;
+window.openEditPool  = openEditPool;
+
+// ============================================================
+// BOOT
+// ============================================================
+init();
+</script>
+</body>
+</html>
